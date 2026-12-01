@@ -39,7 +39,7 @@ optdepends=(
 )
 install=ariadne.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('238d88f33f2efebca5d8ed5407b758cb524ed0a02361dc7405ef5eb62fb50e90')
 
 build() {
   cmake -B build -S "$pkgname-$pkgver" -G Ninja \
