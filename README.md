@@ -85,7 +85,8 @@ Xfce Terminal) are told the folder explicitly; others start in it as their worki
 
 Thumbnails follow the freedesktop.org thumbnail spec and share `~/.cache/thumbnails` with
 other file managers. Images are scaled by Ariadne itself; other files (PDFs, videos, …) use
-the thumbnailers installed in `/usr/share/thumbnailers`.
+the thumbnailers installed in `/usr/share/thumbnailers`. Symbolic links wear the icon theme's
+link emblem in the lower corner of their icon or thumbnail.
 
 Archives (zip, tarballs, 7z, rar, ISO images and whatever else libarchive reads) open like
 folders, read-only: open or copy what is in them, or extract all or part of them. "Open With"

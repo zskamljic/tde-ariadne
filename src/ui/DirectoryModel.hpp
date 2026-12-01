@@ -8,6 +8,7 @@
 #include <QFileSystemWatcher>
 #include <QHash>
 #include <QIcon>
+#include <QPainter>
 #include <QPixmap>
 #include <QSet>
 #include <QTimer>
@@ -29,7 +30,7 @@ class DirectoryModel : public QAbstractItemModel {
 
 public:
     enum Column { NameColumn, SizeColumn, TypeColumn, ModifiedColumn, ColumnCount };
-    enum Role { UrlRole = Qt::UserRole + 1, PathRole, IsDirRole, HiddenRole, ThumbnailRole };
+    enum Role { UrlRole = Qt::UserRole + 1, PathRole, IsDirRole, HiddenRole, ThumbnailRole, IsSymlinkRole };
 
     explicit DirectoryModel(QObject* parent = nullptr);
     ~DirectoryModel() override;
@@ -141,5 +142,9 @@ private:
     std::unique_ptr<gvfs::Listing> m_remoteListing;
     std::stop_source m_searchStop;
 };
+
+// Marks the icon in `rect` as standing for a link, with a small arrow in its lower corner,
+// sized for an icon `iconSize` tall (the height of `rect` when not given).
+void paintLinkEmblem(QPainter* painter, const QRect& rect, int iconSize = -1);
 
 } // namespace ariadne

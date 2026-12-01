@@ -6,11 +6,13 @@
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QFutureWatcher>
+#include <QIconEngine>
 #include <QLocale>
 #include <QMimeData>
 #include <QPointer>
 #include <QtConcurrentRun>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -32,6 +34,51 @@ QString formatModified(const QDateTime& time)
     if (date.year() == today.year())
         return locale.toString(date, u"d MMM"_s);
     return locale.toString(date, u"d MMM yyyy"_s);
+}
+
+// An icon with the link emblem over it, at whatever size it is drawn.
+class LinkIconEngine : public QIconEngine {
+public:
+    explicit LinkIconEngine(QIcon base)
+        : m_base(std::move(base))
+    {
+    }
+
+    void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override
+    {
+        m_base.paint(painter, rect, Qt::AlignCenter, mode, state);
+        paintLinkEmblem(painter, rect);
+    }
+
+    QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override
+    {
+        return scaledPixmap(size, mode, state, 1.0);
+    }
+
+    QPixmap scaledPixmap(const QSize& size, QIcon::Mode mode, QIcon::State state, qreal scale) override
+    {
+        QPixmap pixmap(size * scale);
+        pixmap.setDevicePixelRatio(scale);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        paint(&painter, QRect(QPoint(), size), mode, state);
+        return pixmap;
+    }
+
+    QSize actualSize(const QSize& size, QIcon::Mode mode, QIcon::State state) override
+    {
+        return m_base.actualSize(size, mode, state);
+    }
+
+    QIconEngine* clone() const override { return new LinkIconEngine(m_base); }
+
+private:
+    QIcon m_base;
+};
+
+QIcon withLinkEmblem(const QIcon& icon)
+{
+    return QIcon(new LinkIconEngine(icon));
 }
 
 QString formatSize(const FileEntry& entry)
@@ -499,7 +546,8 @@ QIcon DirectoryModel::icon(const FileEntry& entry) const
         fallback = entry.genericIconName;
     }
 
-    const auto cached = m_iconCache.constFind(primary);
+    const QString key = entry.isSymlink ? primary + u"\nlink"_s : primary;
+    const auto cached = m_iconCache.constFind(key);
     if (cached != m_iconCache.cend())
         return *cached;
 
@@ -510,7 +558,9 @@ QIcon DirectoryModel::icon(const FileEntry& entry) const
             break;
         }
     }
-    m_iconCache.insert(primary, icon);
+    if (entry.isSymlink)
+        icon = withLinkEmblem(icon);
+    m_iconCache.insert(key, icon);
     return icon;
 }
 
@@ -618,7 +668,7 @@ QVariant DirectoryModel::data(const QModelIndex& index, int role) const
     case Qt::DecorationRole:
         if (index.column() == NameColumn) {
             if (const QPixmap* pixmap = thumbnail(e))
-                return QIcon(*pixmap);
+                return e.isSymlink ? withLinkEmblem(QIcon(*pixmap)) : QIcon(*pixmap);
             return icon(e);
         }
         break;
@@ -638,6 +688,8 @@ QVariant DirectoryModel::data(const QModelIndex& index, int role) const
         return e.isDir;
     case HiddenRole:
         return e.isHidden;
+    case IsSymlinkRole:
+        return e.isSymlink;
     }
     return {};
 }
@@ -708,6 +760,18 @@ QMimeData* DirectoryModel::mimeData(const QModelIndexList& indexes) const
 Qt::DropActions DirectoryModel::supportedDragActions() const
 {
     return Qt::CopyAction | Qt::MoveAction | Qt::LinkAction;
+}
+
+void paintLinkEmblem(QPainter* painter, const QRect& rect, int iconSize)
+{
+    if (iconSize < 0)
+        iconSize = rect.height();
+    static const QIcon emblem = QIcon::fromTheme(u"emblem-symbolic-link"_s);
+    if (emblem.isNull())
+        return;
+    // A quarter of the icon, but never so small that the arrow cannot be made out.
+    const int side = std::min(std::max(iconSize / 4, 12), iconSize / 2 + 2);
+    emblem.paint(painter, QRect(rect.right() - side + 1, rect.bottom() - side + 1, side, side));
 }
 
 } // namespace ariadne

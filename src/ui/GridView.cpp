@@ -60,8 +60,8 @@ WrappedText wrapText(const QString& text, const QFont& font, int width, int maxL
 }
 
 // Scaled into `box` keeping its shape, with rounded corners and a thin frame, so white
-// pages stand out against a light background too.
-void paintThumbnail(QPainter* painter, const QRect& box, const QPixmap& pixmap)
+// pages stand out against a light background too. Gives back where it went.
+QRect paintThumbnail(QPainter* painter, const QRect& box, const QPixmap& pixmap)
 {
     const QSizeF size = (QSizeF(pixmap.size()) / pixmap.devicePixelRatio()).scaled(box.size(), Qt::KeepAspectRatio);
     QRectF target(QPointF(), size);
@@ -81,6 +81,7 @@ void paintThumbnail(QPainter* painter, const QRect& box, const QPixmap& pixmap)
     painter->setPen(QPen(frame, 1));
     painter->setBrush(Qt::NoBrush);
     painter->drawRoundedRect(target.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+    return target.toRect();
 }
 
 } // namespace
@@ -191,9 +192,11 @@ void GridDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, 
         painter->setOpacity(0.55);
     QRect iconRect(0, 0, m_iconSize, m_iconSize);
     iconRect.moveCenter(iconArea.center());
-    if (const QVariant thumbnail = index.data(DirectoryModel::ThumbnailRole); thumbnail.isValid())
-        paintThumbnail(painter, iconRect, thumbnail.value<QPixmap>());
-    else
+    if (const QVariant thumbnail = index.data(DirectoryModel::ThumbnailRole); thumbnail.isValid()) {
+        const QRect shown = paintThumbnail(painter, iconRect, thumbnail.value<QPixmap>());
+        if (index.data(DirectoryModel::IsSymlinkRole).toBool())
+            paintLinkEmblem(painter, shown, iconRect.height());
+    } else
         qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).paint(painter, iconRect);
 
     const QFontMetrics metrics(option.font);
